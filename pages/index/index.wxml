@@ -1,0 +1,546 @@
+<view class="page platform-{{activePlatform}} mode-{{viewMode}}">
+  <view class="page-accent"></view>
+
+  <view class="workspace">
+    <view class="top-section">
+      <view class="brand-line">
+        <view class="brand-mark">
+          <image class="brand-logo" src="{{currentPlatform.logo}}" mode="aspectFit"></image>
+        </view>
+        <view class="brand-copy">
+          <view class="app-title">{{currentPlatform.heroTitle}}</view>
+          <view class="app-subtitle">描述需求或上传图片，生成可以直接发布的内容</view>
+        </view>
+        <button class="history-entry" bindtap="toggleHistoryView">{{viewMode == 'history' ? '返回创作' : '我的记录'}}</button>
+      </view>
+
+      <view class="platform-tabs" aria-role="tablist">
+        <view
+          wx:for="{{platformOptions}}"
+          wx:key="id"
+          class="platform-tab {{activePlatform == item.id ? 'is-active' : ''}}"
+          data-platform="{{item.id}}"
+          bindtap="selectPlatform"
+          aria-role="tab"
+          aria-checked="{{activePlatform == item.id}}"
+          aria-label="切换到{{item.shortName}}"
+        >
+          <view class="platform-logo-wrap">
+            <image class="platform-logo" src="{{item.logo}}" mode="aspectFit"></image>
+          </view>
+          <view class="platform-name">{{item.shortName}}</view>
+        </view>
+      </view>
+
+      <view class="workspace-switch" aria-role="tablist">
+        <view
+          class="workspace-switch-item {{viewMode == 'create' ? 'is-active' : ''}}"
+          data-view="create"
+          bindtap="switchWorkspaceView"
+          aria-role="tab"
+          aria-checked="{{viewMode == 'create'}}"
+        >创作</view>
+        <view
+          class="workspace-switch-item {{viewMode == 'preview' ? 'is-active' : ''}}"
+          data-view="preview"
+          bindtap="switchWorkspaceView"
+          aria-role="tab"
+          aria-checked="{{viewMode == 'preview'}}"
+        >
+          <text>预览</text>
+          <text wx:if="{{result}}" class="switch-status">已生成</text>
+        </view>
+        <view
+          class="workspace-switch-item {{viewMode == 'history' ? 'is-active' : ''}}"
+          data-view="history"
+          bindtap="switchWorkspaceView"
+          aria-role="tab"
+          aria-checked="{{viewMode == 'history'}}"
+        >记录</view>
+      </view>
+    </view>
+
+    <view class="template-section create-pane {{loading || imageLoading ? 'is-locked' : ''}}" aria-disabled="{{loading || imageLoading}}">
+      <view class="section-head">
+        <view>
+          <view class="section-title">从一个模板开始</view>
+          <view class="section-subtitle">选择后仍可继续修改内容</view>
+        </view>
+      </view>
+
+      <view class="preset-grid">
+        <view
+          wx:for="{{visiblePresets}}"
+          wx:key="id"
+          class="preset-card {{activePreset == item.id ? 'is-active' : ''}}"
+          data-id="{{item.id}}"
+          bindtap="applyPreset"
+          aria-role="button"
+          aria-label="使用{{item.title}}模板"
+        >
+          <view class="preset-title">{{item.title}}</view>
+          <view class="preset-meta">{{item.meta}}</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="layout">
+      <view class="panel input-panel create-pane {{loading || imageLoading ? 'is-locked' : ''}}" aria-disabled="{{loading || imageLoading}}">
+        <view class="panel-head">
+          <view class="panel-heading">
+            <view class="panel-title">创作需求</view>
+            <view class="panel-subtitle">先写清主题和素材，其余选项按需补充</view>
+          </view>
+          <button class="ghost-button" bindtap="resetForm">清空</button>
+        </view>
+
+        <view class="field hero-field">
+          <view class="label">主题</view>
+          <input
+            class="control main-input"
+            placeholder="{{currentPlatform.topicPlaceholder}}"
+            placeholder-class="control-placeholder"
+            value="{{form.topic}}"
+            data-key="topic"
+            bindinput="handleInput"
+            aria-label="主题"
+          />
+        </view>
+
+        <view class="field">
+          <view class="label">{{currentPlatform.materialLabel}}</view>
+          <textarea
+            class="control textarea"
+            maxlength="600"
+            placeholder="{{currentPlatform.materialPlaceholder}}"
+            placeholder-class="control-placeholder"
+            value="{{form.sellingPoints}}"
+            data-key="sellingPoints"
+            bindinput="handleInput"
+            aria-label="{{currentPlatform.materialLabel}}"
+          ></textarea>
+        </view>
+
+        <view class="field-section-head">
+          <view>
+            <view class="field-section-title">图片素材</view>
+            <view class="field-section-meta">选填，最多 {{maxImageCount}} 张</view>
+          </view>
+          <view wx:if="{{imageCount}}" class="image-count">{{imageCount}} / {{maxImageCount}}</view>
+        </view>
+
+        <view class="media-box">
+          <view wx:if="{{!imageCount}}" class="media-upload" bindtap="chooseImage" aria-role="button">
+            <view class="media-plus">+</view>
+            <view class="media-copy">
+              <view class="media-title">{{imageLoading ? '正在处理图片' : '添加图片'}}</view>
+              <view class="media-meta">从相册选择或直接拍照</view>
+            </view>
+            <view class="media-action">选择</view>
+          </view>
+
+          <view wx:if="{{imageCount}}" class="media-preview multi-preview">
+            <view class="media-gallery">
+              <view wx:for="{{images}}" wx:key="fileID" class="media-thumb">
+                <image class="media-thumb-image" src="{{item.path}}" mode="aspectFill" lazy-load="{{true}}" fade-in="{{false}}"></image>
+                <view
+                  class="media-remove"
+                  data-index="{{index}}"
+                  catchtap="removeImage"
+                  aria-role="button"
+                  aria-label="移除第{{index + 1}}张图片"
+                >×</view>
+              </view>
+
+              <view
+                wx:if="{{imageCount < maxImageCount}}"
+                class="media-add-card"
+                bindtap="chooseImage"
+                aria-role="button"
+                aria-label="继续添加图片"
+              >
+                <view class="media-add-icon">+</view>
+                <view>添加</view>
+              </view>
+            </view>
+          </view>
+        </view>
+
+        <view class="privacy-note">
+          图片会临时上传用于 AI 识别。未选择保存时，不会写入创作记录。
+        </view>
+
+        <view class="advanced-toggle" bindtap="toggleAdvanced" aria-role="button" aria-expanded="{{advancedOpen}}">
+          <view>
+            <view class="advanced-title">更多创作设置</view>
+            <view class="advanced-summary">{{form.scene}} · {{form.tone}} · {{form.length}}</view>
+          </view>
+          <view class="advanced-arrow {{advancedOpen ? 'is-open' : ''}}">⌄</view>
+        </view>
+
+        <view wx:if="{{advancedOpen}}" class="advanced-content">
+          <view class="form-grid">
+            <view class="field">
+              <view class="label">目标人群</view>
+              <input
+                class="control"
+                placeholder="{{currentPlatform.audiencePlaceholder}}"
+                placeholder-class="control-placeholder"
+                value="{{form.audience}}"
+                data-key="audience"
+                bindinput="handleInput"
+                aria-label="目标人群"
+              />
+            </view>
+
+            <view class="field">
+              <view class="label">关键词</view>
+              <input
+                class="control"
+                placeholder="{{currentPlatform.keywordPlaceholder}}"
+                placeholder-class="control-placeholder"
+                value="{{form.keywords}}"
+                data-key="keywords"
+                bindinput="handleInput"
+                aria-label="关键词"
+              />
+            </view>
+          </view>
+
+          <view class="option-block">
+            <view class="label">语气</view>
+            <view class="chip-row">
+              <view
+                wx:for="{{toneOptions}}"
+                wx:key="*this"
+                class="choice-chip {{form.tone == item ? 'is-active' : ''}}"
+                data-key="tone"
+                data-value="{{item}}"
+                bindtap="selectOption"
+                aria-role="radio"
+                aria-checked="{{form.tone == item}}"
+              >{{item}}</view>
+            </view>
+          </view>
+
+          <view class="option-block">
+            <view class="label">内容类型</view>
+            <view class="chip-row">
+              <view
+                wx:for="{{sceneOptions}}"
+                wx:key="*this"
+                class="choice-chip {{form.scene == item ? 'is-active' : ''}}"
+                data-key="scene"
+                data-value="{{item}}"
+                bindtap="selectOption"
+                aria-role="radio"
+                aria-checked="{{form.scene == item}}"
+              >{{item}}</view>
+            </view>
+          </view>
+
+          <view class="option-block inline-options">
+            <view class="label">篇幅</view>
+            <view class="segment">
+              <view
+                wx:for="{{lengthOptions}}"
+                wx:key="*this"
+                class="segment-item {{form.length == item ? 'is-active' : ''}}"
+                data-key="length"
+                data-value="{{item}}"
+                bindtap="selectOption"
+                aria-role="radio"
+                aria-checked="{{form.length == item}}"
+              >{{item}}</view>
+            </view>
+          </view>
+
+          <view class="field advanced-last-field">
+            <view class="label">补充要求</view>
+            <textarea
+              class="control textarea small-textarea"
+              maxlength="400"
+              placeholder="{{currentPlatform.extrasPlaceholder}}"
+              placeholder-class="control-placeholder"
+              value="{{form.extras}}"
+              data-key="extras"
+              bindinput="handleInput"
+              aria-label="补充要求"
+            ></textarea>
+          </view>
+        </view>
+
+        <view class="consent-row {{saveRecord ? 'is-active' : ''}}" bindtap="toggleSaveRecord" aria-role="checkbox" aria-checked="{{saveRecord}}">
+          <view class="consent-check">{{saveRecord ? '✓' : ''}}</view>
+          <view class="consent-copy">
+            <view class="consent-title">保存到创作记录</view>
+            <view class="consent-meta">保存图片、需求、生成文案和所用模型，默认关闭</view>
+          </view>
+        </view>
+
+        <view class="desktop-actions">
+          <button class="primary-button" loading="{{loading}}" disabled="{{loading}}" bindtap="generateCopy">
+            {{loading ? "生成中" : (result ? "重新生成" : "生成文案")}}
+          </button>
+        </view>
+      </view>
+
+      <view id="resultPanel" class="panel result-panel preview-pane">
+        <view class="panel-head result-head">
+          <view class="panel-heading">
+            <view class="panel-title">{{currentPlatform.previewTitle}}</view>
+            <view class="panel-subtitle">按平台发布习惯整理，可分段复制</view>
+          </view>
+          <button wx:if="{{result}}" class="ghost-button" bindtap="copyAll">复制全部</button>
+        </view>
+
+        <view wx:if="{{error}}" class="error-box" aria-role="alert">
+          <view class="error-title">生成没有完成</view>
+          <view>{{error}}</view>
+        </view>
+
+        <view wx:if="{{resultStale}}" class="stale-banner">
+          <view>{{resultStaleText || '需求已经修改，当前预览还是上一次的结果'}}</view>
+          <view class="stale-action" bindtap="generateCopy" aria-role="button">重新生成</view>
+        </view>
+
+        <view wx:if="{{recordStatusText}}" class="record-banner">
+          <view>{{recordStatusText}}</view>
+        </view>
+
+        <view wx:if="{{!result && !loading && !error}}" class="empty-state">
+          <view class="empty-avatar">
+            <image class="empty-logo" src="{{currentPlatform.logo}}" mode="aspectFit"></image>
+          </view>
+          <view class="empty-title">还没有生成内容</view>
+          <view class="empty-copy">填写主题或上传图片后，这里会显示贴近平台样式的发布预览。</view>
+          <button class="empty-button" bindtap="showCreate">开始创作</button>
+        </view>
+
+        <view wx:if="{{loading}}" class="loading-state">
+          <view class="loading-orbit"></view>
+          <view class="loading-title">{{loadingHint || '正在生成文案'}}</view>
+          <view class="loading-copy">正在整理结构、语气和发布建议，请稍等片刻</view>
+          <view class="skeleton-line wide"></view>
+          <view class="skeleton-line"></view>
+          <view class="skeleton-line short"></view>
+        </view>
+
+        <view wx:if="{{result}}" class="copy-card">
+          <view wx:if="{{activePlatform == 'rednote'}}" class="platform-preview rednote-preview">
+            <view class="preview-post-head">
+              <view class="preview-author">
+                <view class="preview-avatar">
+                  <image class="preview-logo" src="{{currentPlatform.logo}}" mode="aspectFit"></image>
+                </view>
+                <view>
+                  <view class="preview-name">小红书笔记</view>
+                  <view class="preview-meta">{{form.scene}} · {{form.tone}}</view>
+                </view>
+              </view>
+              <view class="preview-channel">发布预览</view>
+            </view>
+
+            <view wx:if="{{imageCount}}" class="preview-media-grid count-{{imageCount}}">
+              <view wx:for="{{images}}" wx:key="path" class="preview-media-item">
+                <image class="preview-media-image" src="{{item.path}}" mode="aspectFill" lazy-load="{{true}}" fade-in="{{false}}"></image>
+              </view>
+            </view>
+
+            <view class="rednote-title-row">
+              <view class="copy-title">{{result.title}}</view>
+              <view class="text-action" bindtap="copyTitle" aria-role="button">复制</view>
+            </view>
+            <view class="rednote-lead">{{result.hook}}</view>
+            <view class="post-body">{{result.body}}</view>
+
+            <view wx:if="{{result.hashtags.length}}" class="post-tags">
+              <text wx:for="{{result.hashtags}}" wx:key="*this" class="post-tag">#{{item}}</text>
+            </view>
+          </view>
+
+          <view wx:if="{{activePlatform == 'douyin'}}" class="platform-preview douyin-preview">
+            <view class="douyin-summary">
+              <view class="preview-author">
+                <view class="preview-avatar douyin-avatar">
+                  <image class="preview-logo" src="{{currentPlatform.logo}}" mode="aspectFit"></image>
+                </view>
+                <view>
+                  <view class="douyin-kicker">抖音 Vlog 脚本</view>
+                  <view class="douyin-title">{{result.title}}</view>
+                </view>
+              </view>
+              <view class="text-action dark-action" bindtap="copyTitle" aria-role="button">复制标题</view>
+            </view>
+
+            <view wx:if="{{imageCount}}" class="storyboard-grid count-{{imageCount}}">
+              <view wx:for="{{images}}" wx:key="path" class="storyboard-item">
+                <image class="storyboard-image" src="{{item.path}}" mode="aspectFill" lazy-load="{{true}}" fade-in="{{false}}"></image>
+                <view class="storyboard-number">{{index + 1}}</view>
+              </view>
+            </view>
+
+            <view class="script-block hook-script">
+              <view class="script-index">前 3 秒</view>
+              <view class="script-content">{{result.hook}}</view>
+              <view class="text-action" bindtap="copyHook" aria-role="button">复制</view>
+            </view>
+            <view class="script-block">
+              <view class="script-index">完整脚本</view>
+              <view class="script-content script-body">{{result.body}}</view>
+              <view class="text-action" bindtap="copyBody" aria-role="button">复制</view>
+            </view>
+
+            <view wx:if="{{result.hashtags.length}}" class="post-tags douyin-tags">
+              <text wx:for="{{result.hashtags}}" wx:key="*this" class="post-tag">#{{item}}</text>
+            </view>
+          </view>
+
+          <view wx:if="{{activePlatform == 'moments'}}" class="platform-preview moments-preview">
+            <view class="moments-author">
+              <view class="moments-avatar">
+                <image class="preview-logo" src="{{currentPlatform.logo}}" mode="aspectFit"></image>
+              </view>
+              <view class="moments-name">我的朋友圈</view>
+            </view>
+
+            <view class="moments-lead">{{result.hook}}</view>
+            <view class="moments-body">{{result.body}}</view>
+
+            <view wx:if="{{imageCount}}" class="moments-grid count-{{imageCount}}">
+              <view wx:for="{{images}}" wx:key="path" class="moments-grid-item">
+                <image class="moments-grid-image" src="{{item.path}}" mode="aspectFill" lazy-load="{{true}}" fade-in="{{false}}"></image>
+              </view>
+            </view>
+
+            <view class="moments-footer">
+              <view class="moments-time">刚刚</view>
+              <view class="moments-menu">··</view>
+            </view>
+          </view>
+
+          <view wx:if="{{result.alternatives.length}}" class="result-support-section">
+            <view class="support-head">
+              <view class="support-title">备选表达</view>
+              <view class="support-meta">需要时替换首句或标题</view>
+            </view>
+            <view class="alternative-list">
+              <view wx:for="{{result.alternatives}}" wx:key="*this" class="alternative-item">
+                <view class="alternative-number">{{index + 1}}</view>
+                <view class="alternative-text">{{item}}</view>
+              </view>
+            </view>
+          </view>
+
+          <view wx:if="{{activePlatform == 'moments' && result.hashtags.length}}" class="result-support-section compact-support">
+            <view class="support-title">内容关键词</view>
+            <view class="keyword-list">
+              <view wx:for="{{result.hashtags}}" wx:key="*this" class="keyword-item">{{item}}</view>
+            </view>
+          </view>
+
+          <view wx:if="{{result.publishTips.length}}" class="result-support-section">
+            <view class="support-head">
+              <view class="support-title">发布建议</view>
+              <view class="support-meta">根据平台和内容整理</view>
+            </view>
+            <view class="tip-list">
+              <view wx:for="{{result.publishTips}}" wx:key="*this" class="tip-item">
+                <view class="tip-marker"></view>
+                <view>{{item}}</view>
+              </view>
+            </view>
+          </view>
+
+          <view class="copy-toolbar">
+            <view class="copy-tool" bindtap="copyTitle" aria-role="button">标题</view>
+            <view class="copy-tool" bindtap="copyHook" aria-role="button">{{currentPlatform.hookLabel}}</view>
+            <view class="copy-tool" bindtap="copyBody" aria-role="button">{{currentPlatform.bodyLabel}}</view>
+            <view wx:if="{{result.hashtags.length}}" class="copy-tool" bindtap="copyTags" aria-role="button">话题</view>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view class="history-pane">
+      <view class="history-head">
+        <view>
+          <view class="history-title">我的创作记录</view>
+          <view class="history-subtitle">这里只显示你主动授权保存的内容</view>
+        </view>
+        <button class="history-refresh" loading="{{historyLoading}}" disabled="{{historyLoading}}" bindtap="refreshHistory">刷新</button>
+      </view>
+
+      <view wx:if="{{historyError}}" class="error-box history-error" aria-role="alert">
+        <view>{{historyError}}</view>
+        <view class="history-retry" bindtap="refreshHistory" aria-role="button">重新加载</view>
+      </view>
+
+      <view wx:if="{{historyLoading && !historyRecords.length}}" class="history-loading">
+        <view class="loading-orbit"></view>
+        <view class="loading-title">正在读取创作记录</view>
+      </view>
+
+      <view wx:elif="{{historyLoaded && !historyRecords.length}}" class="history-empty">
+        <view class="history-empty-title">还没有保存过记录</view>
+        <view class="history-empty-copy">生成文案时开启“保存到创作记录”，之后可以在这里继续使用。</view>
+        <button class="empty-button" bindtap="showCreate">开始创作</button>
+      </view>
+
+      <view wx:else class="history-list">
+        <view wx:for="{{historyRecords}}" wx:key="id" class="history-row">
+          <view class="history-row-head">
+            <view class="history-platform">
+              <view class="history-logo-wrap">
+                <image class="history-logo" src="{{item.platformLogo}}" mode="aspectFit"></image>
+              </view>
+              <view>
+                <view class="history-platform-name">{{item.platformName}}</view>
+                <view class="history-date">{{item.createdAtText}}</view>
+              </view>
+            </view>
+            <view wx:if="{{item.imageCount}}" class="history-image-count">{{item.imageCount}} 张图</view>
+          </view>
+
+          <view class="history-record-title">{{item.output.title}}</view>
+          <view wx:if="{{item.output.body}}" class="history-record-body">{{item.output.body}}</view>
+
+          <view wx:if="{{item.imageCount}}" class="history-image-strip count-{{item.imageCount}}">
+            <block wx:for="{{item.images}}" wx:for-item="historyImage" wx:for-index="historyImageIndex" wx:key="fileID">
+              <image
+                wx:if="{{historyImageIndex < 4}}"
+                class="history-image"
+                src="{{historyImage.fileID}}"
+                mode="aspectFill"
+                lazy-load="{{true}}"
+                fade-in="{{false}}"
+              ></image>
+            </block>
+          </view>
+
+          <view class="history-actions">
+            <button class="history-delete" data-id="{{item.id}}" loading="{{historyDeletingId == item.id}}" disabled="{{!!historyDeletingId}}" bindtap="deleteHistoryRecord">删除</button>
+            <button class="history-open" data-id="{{item.id}}" disabled="{{!!historyDeletingId}}" bindtap="openHistoryRecord">打开记录</button>
+          </view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{viewMode != 'history'}}" class="mobile-actions">
+    <block wx:if="{{viewMode == 'create'}}">
+      <button class="primary-button" loading="{{loading}}" disabled="{{loading}}" bindtap="generateCopy">
+        {{loading ? "生成中" : (result ? "重新生成" : "生成文案")}}
+      </button>
+    </block>
+    <block wx:elif="{{loading || result}}">
+      <button class="secondary-button" bindtap="showCreate">返回修改</button>
+      <button class="primary-button" loading="{{loading}}" disabled="{{loading}}" bindtap="generateCopy">
+        {{loading ? "生成中" : "重新生成"}}
+      </button>
+    </block>
+    <block wx:else>
+      <button class="primary-button" bindtap="showCreate">去填写需求</button>
+    </block>
+  </view>
+</view>

@@ -1,0 +1,14 @@
+{
+  "name": "social-copy-studio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Multimodal social copy generator for WeChat Mini Program",
+  "scripts": {
+    "test": "node tests/ai-generate-core.test.js && node tests/manage-records-core.test.js",
+    "validate": "node scripts/validate.js",
+    "check": "npm run validate && npm test"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

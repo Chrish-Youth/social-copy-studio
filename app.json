@@ -1,0 +1,13 @@
+{
+  "pages": [
+    "pages/index/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "社媒文案生成器",
+    "navigationBarBackgroundColor": "#f3f5f8",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#f3f5f8"
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}
