@@ -44,7 +44,7 @@
 
 超时与配额：
 
-- `TOTAL_MODEL_TIMEOUT_MS`，默认 `52000`
+- `TOTAL_MODEL_TIMEOUT_MS`，默认且最大 `46000`。代码会限制更大的环境变量值，确保给云函数外围操作留出至少 14 秒
 - `DEEPSEEK_TIMEOUT_MS`，默认 `24000`
 - `QWEN_TIMEOUT_MS`，默认 `24000`
 - `RATE_LIMIT_ENABLED`，默认 `true`
@@ -54,6 +54,7 @@
 内容与存储：
 
 - `CONTENT_SAFETY_ENABLED`，默认 `true`
+- `CONTENT_SAFETY_SCENE`，默认 `4`（社交日志），可按实际业务改为微信支持的 `1` 至 `4`
 - `CONTENT_LOG_ENABLED`，默认 `true`
 - `RECORD_RETENTION_DAYS`，默认 `30`
 - `IMAGE_CACHE_TTL_HOURS`，默认 `24`
@@ -74,7 +75,11 @@
 
 每个函数均选择“上传并部署：云端安装依赖”。
 
-`AiGenerate/config.json` 声明了 `security.msgSecCheck` 权限。首次部署后权限可能需要短暂时间生效。
+`AiGenerate/config.json` 声明了 60 秒执行超时和 `security.msgSecCheck` 权限。首次部署后权限可能需要短暂时间生效。
+
+部署 `AiGenerate` 后，必须进入云开发控制台的函数配置页复核执行超时为 **60 秒**。部分开发者工具版本上传代码时不会同步运行配置，控制台显示值才是最终生效值。若云端环境变量中仍有旧值 `TOTAL_MODEL_TIMEOUT_MS=52000`，建议改为 `46000`；新代码也会在运行时将更大的值限制为 `46000`。
+
+内容安全使用 `msgSecCheck` v2，请在真机调用后检查云函数日志，确认没有 `47001` 参数错误。请求必须携带 `content`、`version`、`scene` 和云函数上下文中的 `openid`。
 
 `CleanupGenerationData/config.json` 包含每小时执行一次的定时触发器；部署函数后还需要在开发者工具中上传触发器。
 
@@ -88,6 +93,8 @@
 ## 6. 上线检查
 
 - 真机分别测试 0、1、4、9 张图片。
+- 确认 `AiGenerate` 云端执行超时为 60 秒，且 `TOTAL_MODEL_TIMEOUT_MS` 不超过 46000。
+- 分别用正常文本和违规测试文本验证 `msgSecCheck` v2 返回与拦截行为。
 - 验证弱网、模型超时和快速模型降级。
 - 验证退出页面、后台切前台和上传中断。
 - 验证保存授权默认关闭、记录查询和删除。

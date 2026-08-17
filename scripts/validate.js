@@ -11,6 +11,7 @@ checkJson();
 checkWxml();
 checkWxss();
 checkCloudPackages();
+checkAiGenerateConfig();
 checkPublicConfig();
 checkSecrets();
 
@@ -117,6 +118,18 @@ function checkCloudPackages() {
     assert(/^[a-z0-9][a-z0-9._-]*$/.test(packageJson.name), `Invalid npm name in ${relative(file)}`);
     assert(sdkVersion === "4.0.2", `wx-server-sdk must be pinned to 4.0.2 in ${relative(file)}`);
   });
+}
+
+function checkAiGenerateConfig() {
+  const configPath = path.join(root, "cloudfunctions", "AiGenerate", "config.json");
+  const config = JSON.parse(fs.readFileSync(configPath, "utf8"));
+  const openapi = config.permissions && config.permissions.openapi;
+
+  assert(config.timeout === 60, "AiGenerate cloud timeout must be 60 seconds");
+  assert(
+    Array.isArray(openapi) && openapi.includes("security.msgSecCheck"),
+    "AiGenerate must declare security.msgSecCheck permission"
+  );
 }
 
 function checkPublicConfig() {

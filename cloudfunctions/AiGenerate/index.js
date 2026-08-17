@@ -33,7 +33,15 @@ const QWEN_API_KEY = process.env.QWEN_API_KEY
 const MAX_IMAGE_COUNT = 9;
 const DEEPSEEK_TIMEOUT_MS = Number(process.env.DEEPSEEK_TIMEOUT_MS) || 24000;
 const QWEN_TIMEOUT_MS = Number(process.env.QWEN_TIMEOUT_MS) || 24000;
-const TOTAL_MODEL_TIMEOUT_MS = Number(process.env.TOTAL_MODEL_TIMEOUT_MS) || 52000;
+const MAX_TOTAL_MODEL_TIMEOUT_MS = 46000;
+const TOTAL_MODEL_TIMEOUT_MS = Math.min(
+  Math.max(Number(process.env.TOTAL_MODEL_TIMEOUT_MS) || MAX_TOTAL_MODEL_TIMEOUT_MS, 10000),
+  MAX_TOTAL_MODEL_TIMEOUT_MS
+);
+const CONTENT_SAFETY_VERSION = 2;
+const CONTENT_SAFETY_SCENE = [1, 2, 3, 4].includes(Number(process.env.CONTENT_SAFETY_SCENE))
+  ? Number(process.env.CONTENT_SAFETY_SCENE)
+  : 4;
 const DEEPSEEK_THINKING_PRO = process.env.DEEPSEEK_THINKING_PRO === "true";
 const RATE_LIMIT_ENABLED = process.env.RATE_LIMIT_ENABLED !== "false";
 const RATE_LIMIT_COLLECTION = process.env.RATE_LIMIT_COLLECTION || "generation_usage";
@@ -106,7 +114,7 @@ exports.main = async (event) => {
     await enforceRateLimit(userId);
     validateImageOwnership(form.images, userId);
     await validateImageSessions(form.images, userId);
-    await checkTextSafety(buildInputSafetyText(form), "创作需求");
+    await checkTextSafety(buildInputSafetyText(form), "创作需求", openid);
 
     const deepseekModel = resolveDeepSeekModel(form);
     const qwenModel = form.images.length && !form.imageBrief ? resolveQwenModel(form) : "";
@@ -137,7 +145,7 @@ exports.main = async (event) => {
     }
 
     const result = normalizeResult(parseModelContent(content), form);
-    await checkTextSafety(buildOutputSafetyText(result), "生成内容");
+    await checkTextSafety(buildOutputSafetyText(result), "生成内容", openid);
     const recordMeta = await saveRecordIfRequested(form, result, wxContext);
 
     return {
@@ -502,7 +510,7 @@ async function validateImageSessions(images, userId) {
   }
 }
 
-async function checkTextSafety(content, label) {
+async function checkTextSafety(content, label, openid) {
   if (!CONTENT_SAFETY_ENABLED || !content) {
     return;
   }
@@ -511,12 +519,15 @@ async function checkTextSafety(content, label) {
 
   try {
     const responses = await Promise.all(chunks.map((chunk) => {
-      return cloud.openapi.security.msgSecCheck({ content: chunk });
+      return cloud.openapi.security.msgSecCheck(buildContentSafetyRequest(chunk, openid));
     }));
 
     responses.forEach((response) => {
       const suggest = response && response.result ? response.result.suggest : "";
-      const errCode = Number(response && (response.errCode || response.errcode)) || 0;
+      const rawErrCode = response && response.errCode !== undefined
+        ? response.errCode
+        : response && response.errcode;
+      const errCode = Number(rawErrCode);
 
       if ((suggest && suggest !== "pass") || errCode === 87014) {
         const error = new Error(`${label}包含暂不支持的内容，请修改后再试`);
@@ -524,7 +535,7 @@ async function checkTextSafety(content, label) {
         throw error;
       }
 
-      if (errCode !== 0) {
+      if (!Number.isFinite(errCode) || errCode !== 0 || !suggest) {
         const error = new Error("内容安全服务暂时不可用，请稍后再试");
         error.code = "CONTENT_SAFETY_UNAVAILABLE";
         throw error;
@@ -541,10 +552,31 @@ async function checkTextSafety(content, label) {
       throw rejected;
     }
 
+    console.error("[content-safety] msgSecCheck failed", {
+      label,
+      errCode: Number(error && (error.errCode || error.errcode)) || 0,
+      errMsg: cleanText(error && (error.errMsg || error.errmsg || error.message), 160)
+    });
+
     const unavailable = new Error("内容安全服务暂时不可用，请稍后再试");
     unavailable.code = "CONTENT_SAFETY_UNAVAILABLE";
     throw unavailable;
   }
+}
+
+function buildContentSafetyRequest(content, openid) {
+  if (!openid) {
+    const error = new Error("内容安全检查缺少用户身份");
+    error.code = "CONTENT_SAFETY_UNAVAILABLE";
+    throw error;
+  }
+
+  return {
+    content,
+    version: CONTENT_SAFETY_VERSION,
+    scene: CONTENT_SAFETY_SCENE,
+    openid
+  };
 }
 
 function buildInputSafetyText(form) {
@@ -1110,6 +1142,8 @@ if (process.env.NODE_ENV === "test") {
     resolveQwenModel,
     validateImageOwnership,
     splitUtf8Text,
+    buildContentSafetyRequest,
+    checkTextSafety,
     publicErrorMessage
   };
 }

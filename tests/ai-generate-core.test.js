@@ -4,6 +4,7 @@ const Module = require("module");
 process.env.NODE_ENV = "test";
 
 const originalLoad = Module._load;
+const safetyRequests = [];
 const fakeDatabase = {
   command: {
     gte: (value) => value,
@@ -15,7 +16,18 @@ const fakeCloud = {
   DYNAMIC_CURRENT_ENV: "test",
   init: () => {},
   database: () => fakeDatabase,
-  getWXContext: () => ({ OPENID: "test-user", APPID: "test-app" })
+  getWXContext: () => ({ OPENID: "test-user", APPID: "test-app" }),
+  openapi: {
+    security: {
+      msgSecCheck: async (request) => {
+        safetyRequests.push(request);
+        return {
+          errCode: 0,
+          result: { suggest: "pass", label: 100 }
+        };
+      }
+    }
+  }
 };
 
 Module._load = function (request, parent, isMain) {
@@ -120,4 +132,33 @@ safetyChunks.forEach((chunk) => {
   assert.ok(Buffer.byteLength(chunk) <= 1800, "内容安全分片不能超过字节限制");
 });
 
-console.log("AiGenerate core tests passed");
+assert.deepStrictEqual(
+  helpers.buildContentSafetyRequest("待检查内容", "openid-123"),
+  {
+    content: "待检查内容",
+    version: 2,
+    scene: 4,
+    openid: "openid-123"
+  },
+  "内容安全请求必须符合 msgSecCheck v2 参数契约"
+);
+
+assert.throws(
+  () => helpers.buildContentSafetyRequest("待检查内容", ""),
+  /缺少用户身份/,
+  "内容安全检查不能在缺少 openid 时继续"
+);
+
+helpers.checkTextSafety("待检查内容", "创作需求", "openid-456")
+  .then(() => {
+    assert.deepStrictEqual(
+      safetyRequests,
+      [{ content: "待检查内容", version: 2, scene: 4, openid: "openid-456" }],
+      "msgSecCheck SDK 调用必须收到完整的 v2 请求体"
+    );
+    console.log("AiGenerate core tests passed");
+  })
+  .catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  });
