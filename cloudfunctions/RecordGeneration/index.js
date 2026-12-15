@@ -91,6 +91,8 @@ function normalizeInput(form) {
     tone: cleanText(form.tone, 30),
     scene: cleanText(form.scene, 30),
     length: cleanText(form.length, 20),
+    videoDuration: ["15秒", "30秒", "60秒"].includes(form.videoDuration) ? form.videoDuration : "30秒",
+    contentGoal: ["记录生活", "吸引评论", "介绍产品", "分享方法"].includes(form.contentGoal) ? form.contentGoal : "记录生活",
     extras: cleanText(form.extras, 400)
   };
 }

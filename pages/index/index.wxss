@@ -334,6 +334,41 @@
   background: #ffffff;
 }
 
+.revision-comparison {
+  margin-bottom: 28rpx;
+}
+
+.revision-tabs {
+  display: flex;
+  gap: 12rpx;
+}
+
+.revision-tab {
+  flex: 1;
+  margin: 0;
+  color: #536075;
+  background: #f1f4f8;
+  font-size: 25rpx;
+}
+
+.revision-tab.is-active {
+  color: #ffffff;
+  background: #172033;
+}
+
+.revision-note {
+  margin: 12rpx 0 18rpx;
+  color: #536075;
+  font-size: 24rpx;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.revision-editor .primary-button {
+  width: 100%;
+}
+
 .field,
 .option-block,
 .media-box {

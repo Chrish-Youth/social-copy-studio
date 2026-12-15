@@ -158,6 +158,7 @@ function normalizeRecordForClient(record) {
     platform: cleanText(input.platform, 30) || "rednote",
     createdAt: toTimestamp(record && record.createdAt),
     expiresAt: toTimestamp(record && record.expiresAt),
+    revision: normalizeRevisionForClient(record && record.revision),
     input: {
       platform: cleanText(input.platform, 30) || "rednote",
       topic: cleanText(input.topic, 120),
@@ -167,6 +168,8 @@ function normalizeRecordForClient(record) {
       tone: cleanText(input.tone, 30),
       scene: cleanText(input.scene, 30),
       length: cleanText(input.length, 20),
+      videoDuration: ["15秒", "30秒", "60秒"].includes(input.videoDuration) ? input.videoDuration : "30秒",
+      contentGoal: ["记录生活", "吸引评论", "介绍产品", "分享方法"].includes(input.contentGoal) ? input.contentGoal : "记录生活",
       extras: cleanText(input.extras, 400)
     },
     imageBrief: cleanText(record && record.imageBrief, 600),
@@ -178,6 +181,22 @@ function normalizeRecordForClient(record) {
       body: cleanText(output.body, 2200),
       hashtags: cleanArray(output.hashtags, 12, 30),
       publishTips: cleanArray(output.publishTips, 6, 120)
+    }
+  };
+}
+
+function normalizeRevisionForClient(revision) {
+  if (!revision || !revision.source || !revision.instruction) return null;
+  const source = revision.source;
+  return {
+    instruction: cleanText(revision.instruction, 400),
+    source: {
+      title: cleanText(source.title, 80),
+      alternatives: cleanArray(source.alternatives, 3, 80),
+      hook: cleanText(source.hook, 220),
+      body: cleanText(source.body, 1800),
+      hashtags: cleanArray(source.hashtags, 10, 24),
+      publishTips: cleanArray(source.publishTips, 4, 80)
     }
   };
 }

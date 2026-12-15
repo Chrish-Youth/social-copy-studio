@@ -4,7 +4,7 @@
   "private": true,
   "description": "Multimodal social copy generator for WeChat Mini Program",
   "scripts": {
-    "test": "node tests/ai-generate-core.test.js && node tests/manage-records-core.test.js",
+    "test": "node tests/ai-generate-core.test.js && node tests/manage-records-core.test.js && node tests/revision-flow.test.js",
     "validate": "node scripts/validate.js",
     "check": "npm run validate && npm test"
   },

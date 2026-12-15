@@ -1,6 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
+const { spawnSync } = require("child_process");
 
 const root = path.resolve(__dirname, "..");
 const ignoredDirectories = new Set([".git", "node_modules", "miniprogram_npm"]);
@@ -43,6 +44,16 @@ function checkJavaScript() {
       new vm.Script(fs.readFileSync(file, "utf8"), { filename: relative(file) });
     } catch (error) {
       throw new Error(`Invalid JavaScript: ${relative(file)}\n${error.message}`);
+    }
+    // Script parsing permits duplicate function declarations. Mini Program
+    // compilation rejects them; module parsing catches the same name collision.
+    if (file === path.join(root, "app.js") || file.startsWith(path.join(root, "pages") + path.sep)) {
+      const check = spawnSync(process.execPath, ["--input-type=module", "--check"], {
+        input: fs.readFileSync(file, "utf8"),
+        encoding: "utf8",
+        windowsHide: true
+      });
+      assert(check.status === 0, `Mini Program syntax error: ${relative(file)}\n${check.error || check.stderr}`);
     }
   });
 }

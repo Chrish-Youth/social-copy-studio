@@ -38,7 +38,7 @@ var platformSettings = {
     bodyLabel: "脚本",
     tagPrefix: "#",
     topicPlaceholder: "比如：周末一个人的松弛感日常",
-    materialPlaceholder: "拍摄场景、人物状态、情绪、转场、想突出的生活细节",
+    materialPlaceholder: "已有画面或可拍场景、人物、已确认的产品信息；请区分已有素材和计划补拍",
     audiencePlaceholder: "上班族、学生党、宝妈",
     keywordPlaceholder: "日常、松弛感、治愈",
     extrasPlaceholder: "口播风格、镜头顺序、结尾引导、不能出现的信息",
@@ -77,6 +77,8 @@ var defaultForm = {
   tone: platformSettings[DEFAULT_PLATFORM].defaultTone,
   scene: platformSettings[DEFAULT_PLATFORM].defaultScene,
   length: "中等",
+  videoDuration: "30秒",
+  contentGoal: "记录生活",
   extras: ""
 };
 
@@ -141,6 +143,8 @@ var presetOptions = [
       keywords: "下班、独居、松弛感",
       tone: "自然口播",
       scene: "日常 Vlog",
+      videoDuration: "30秒",
+      contentGoal: "记录生活",
       length: "中等",
       extras: "镜头不要太复杂，适合手机随手拍"
     }
@@ -157,6 +161,8 @@ var presetOptions = [
       keywords: "探店、约会、周末",
       tone: "轻松",
       scene: "探店 Vlog",
+      videoDuration: "30秒",
+      contentGoal: "吸引评论",
       length: "短",
       extras: "结尾引导评论区问店名"
     }
@@ -173,6 +179,8 @@ var presetOptions = [
       keywords: "通勤包、夏天、实用",
       tone: "种草",
       scene: "好物口播",
+      videoDuration: "30秒",
+      contentGoal: "介绍产品",
       length: "中等",
       extras: "不要太硬广"
     }
@@ -239,7 +247,14 @@ Page({
     toneOptions: platformSettings[DEFAULT_PLATFORM].toneOptions,
     sceneOptions: platformSettings[DEFAULT_PLATFORM].sceneOptions,
     lengthOptions: ["短", "中等", "长"],
+    videoDurationOptions: ["15秒", "30秒", "60秒"],
+    contentGoalOptions: ["记录生活", "吸引评论", "介绍产品", "分享方法"],
     result: null,
+    previousResult: null,
+    latestResult: null,
+    viewedVersion: "latest",
+    revisionInstruction: "",
+    lastRevisionInstruction: "",
     error: "",
     loading: false,
     images: [],
@@ -378,6 +393,7 @@ Page({
   },
 
   openHistoryRecord: function (event) {
+    if (this.data.loading || this.data.imageLoading) return;
     var record = findHistoryRecord(this.data.historyRecords, event.currentTarget.dataset.id);
     var platform;
     var form;
@@ -404,6 +420,11 @@ Page({
     this.setData(mergeObjects({
       form: form,
       result: record.output,
+      previousResult: record.revision ? record.revision.source : null,
+      latestResult: record.output,
+      viewedVersion: "latest",
+      revisionInstruction: "",
+      lastRevisionInstruction: record.revision ? record.revision.instruction : "",
       images: images,
       imageCount: images.length,
       activePreset: "",
@@ -804,6 +825,11 @@ Page({
     }, this.resolvePlatformState(platform, nextForm), {
       activePreset: "",
       result: null,
+      previousResult: null,
+      latestResult: null,
+      viewedVersion: "latest",
+      revisionInstruction: "",
+      lastRevisionInstruction: "",
       error: "",
       recordStatusText: "",
       loadingHint: "",
@@ -864,6 +890,11 @@ Page({
     }, this.resolvePlatformState(preset.platform, form), {
       activePreset: id,
       result: null,
+      previousResult: null,
+      latestResult: null,
+      viewedVersion: "latest",
+      revisionInstruction: "",
+      lastRevisionInstruction: "",
       error: "",
       resultStale: false,
       resultStaleText: "",
@@ -929,6 +960,11 @@ Page({
       result: null,
       error: "",
       images: [],
+      previousResult: null,
+      latestResult: null,
+      viewedVersion: "latest",
+      revisionInstruction: "",
+      lastRevisionInstruction: "",
       imageCount: 0,
       imageLoading: false,
       recordStatusText: "",
@@ -943,13 +979,42 @@ Page({
     }));
   },
 
-  generateCopy: function () {
+  handleRevisionInput: function (event) {
+    if (this.data.loading) return;
+    this.setData({ revisionInstruction: event.detail.value });
+  },
+
+  switchResultVersion: function (event) {
+    if (this.data.loading) return;
+    var version = event.currentTarget.dataset.version;
+    var result = version === "previous" ? this.data.previousResult : this.data.latestResult;
+    if (result) this.setData({ result: result, viewedVersion: version });
+  },
+
+  reviseCopy: function () {
+    if (this.data.loading || !this.data.result) return;
+    var instruction = this.data.revisionInstruction.trim();
+    if (!instruction) {
+      wx.showToast({ title: "先填写具体修改意见", icon: "none" });
+      return;
+    }
+    this.generateCopy({ revision: {
+      instruction: instruction,
+      source: cloneForm(this.data.result)
+    } });
+  },
+
+  generateCopy: function (options) {
     var self = this;
     var form = cloneForm(this.data.form);
     var images = this.data.images || [];
     var formImages = [];
     var imageSignature = buildImageSignature(images);
     var i;
+
+    // Tap events do not carry revision; only reviseCopy supplies a source snapshot.
+    var revision = options && options.revision ? options.revision : null;
+    if (revision) form.revision = revision;
 
     form.imageCount = images.length;
     form.saveRecord = !!this.data.saveRecord;
@@ -1000,7 +1065,7 @@ Page({
       loading: true,
       error: "",
       recordStatusText: "",
-      loadingHint: buildLoadingHint(images.length, form.length),
+      loadingHint: revision ? "正在根据原稿和修改意见调整内容" : buildLoadingHint(images.length, form.length),
       resultStale: false,
       resultStaleText: "",
       viewMode: "preview"
@@ -1042,6 +1107,11 @@ Page({
 
         self.setData({
           result: payload.data,
+          latestResult: payload.data,
+          previousResult: revision ? revision.source : null,
+          viewedVersion: "latest",
+          revisionInstruction: "",
+          lastRevisionInstruction: revision ? revision.instruction : "",
           images: images,
           loading: false,
           loadingHint: "",
@@ -1373,10 +1443,6 @@ function formatHistoryDate(timestamp) {
     : date.getFullYear() + "年" + (date.getMonth() + 1) + "月" + date.getDate() + "日";
 
   return datePart + " " + padNumber(date.getHours()) + ":" + padNumber(date.getMinutes());
-}
-
-function padNumber(value) {
-  return value < 10 ? "0" + value : String(value);
 }
 
 function buildTemporaryCloudPath(uploadPrefix, mimeType) {

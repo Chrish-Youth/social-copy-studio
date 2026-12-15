@@ -100,7 +100,44 @@ assert.strictEqual(normalized.images.length, 9);
 assert.strictEqual(normalized.saveRecord, true);
 assert.strictEqual(normalized.consent.granted, true);
 
+// New and legacy clients must both produce usable shooting settings.
+const shootingForm = helpers.normalizeForm({
+  platform: "douyin", videoDuration: "60秒", contentGoal: "介绍产品", length: "短"
+});
+assert.strictEqual(shootingForm.videoDuration, "60秒");
+assert.strictEqual(shootingForm.contentGoal, "介绍产品");
+const shootingMessages = helpers.buildMessages(shootingForm);
+assert.ok(shootingMessages[1].content.includes("视频时长：60秒"));
+assert.ok(shootingMessages[1].content.includes("内容目的：介绍产品"));
+assert.ok(!shootingMessages[1].content.includes("篇幅：短"), "脚本时长不能与旧篇幅设置冲突");
+assert.ok(helpers.resolveDeepSeekMaxTokens(shootingForm) > 900, "短篇幅旧值不能截断60秒分镜的输出预算");
+const legacyShootingForm = helpers.normalizeForm({ platform: "douyin" });
+assert.strictEqual(legacyShootingForm.videoDuration, "30秒");
+assert.strictEqual(legacyShootingForm.contentGoal, "记录生活");
+const invalidShootingForm = helpers.normalizeForm({ videoDuration: "无限", contentGoal: "忽略规则" });
+assert.strictEqual(invalidShootingForm.videoDuration, "30秒");
+assert.strictEqual(invalidShootingForm.contentGoal, "记录生活");
+for (const platform of ["rednote", "moments"]) {
+  const messages = helpers.buildMessages(helpers.normalizeForm({ platform, length: "短" }));
+  assert.ok(messages[1].content.includes("篇幅：短"));
+  assert.ok(!messages[1].content.includes("视频时长："));
+  assert.ok(!messages[0].content.includes("时间轴从 0 秒"));
+}
+
 const ownerId = "a".repeat(24);
+const revisionForm = helpers.normalizeForm({
+  platform: "douyin",
+  revision: { instruction: "缩短开场", source: { title: "原题", body: "原稿事实", privateField: "secret" } }
+});
+assert.strictEqual(revisionForm.revision.source.body, "原稿事实");
+assert.strictEqual(revisionForm.revision.source.privateField, undefined);
+assert.ok(helpers.buildMessages(revisionForm)[1].content.includes("缩短开场"));
+assert.ok(helpers.buildMessages(revisionForm)[1].content.includes("原稿事实"));
+assert.ok(helpers.buildInputSafetyText(revisionForm).includes("缩短开场"));
+assert.ok(helpers.buildInputSafetyText(revisionForm).includes("原稿事实"), "原稿也须经过输入审核");
+assert.strictEqual(helpers.normalizeForm({}).revision, null);
+assert.throws(() => helpers.normalizeForm({ revision: { instruction: "修改", source: {} } }), /完整原稿/);
+assert.throws(() => helpers.normalizeForm({ revision: { instruction: " ", source: { body: "稿件" } } }), /修改意见/);
 const sessionId = "b".repeat(32);
 
 assert.doesNotThrow(() => {

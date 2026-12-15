@@ -121,6 +121,28 @@
           ></textarea>
         </view>
 
+        <view wx:if="{{activePlatform == 'douyin'}}">
+          <view class="option-block">
+            <view class="label">视频时长</view>
+            <view class="chip-row" aria-role="radiogroup" aria-label="视频时长">
+              <view wx:for="{{videoDurationOptions}}" wx:key="*this"
+                class="choice-chip {{form.videoDuration == item ? 'is-active' : ''}}"
+                data-key="videoDuration" data-value="{{item}}" bindtap="selectOption"
+                aria-role="radio" aria-checked="{{form.videoDuration == item}}">{{item}}</view>
+            </view>
+          </view>
+          <view class="option-block">
+            <view class="label">内容目的</view>
+            <view class="chip-row" aria-role="radiogroup" aria-label="内容目的">
+              <view wx:for="{{contentGoalOptions}}" wx:key="*this"
+                class="choice-chip {{form.contentGoal == item ? 'is-active' : ''}}"
+                data-key="contentGoal" data-value="{{item}}" bindtap="selectOption"
+                aria-role="radio" aria-checked="{{form.contentGoal == item}}">{{item}}</view>
+            </view>
+          </view>
+          <view class="privacy-note">按时长拆分镜头、画面和口播；缺少的画面会标注“建议补拍”。</view>
+        </view>
+
         <view class="field-section-head">
           <view>
             <view class="field-section-title">图片素材</view>
@@ -173,7 +195,7 @@
         <view class="advanced-toggle" bindtap="toggleAdvanced" aria-role="button" aria-expanded="{{advancedOpen}}">
           <view>
             <view class="advanced-title">更多创作设置</view>
-            <view class="advanced-summary">{{form.scene}} · {{form.tone}} · {{form.length}}</view>
+            <view class="advanced-summary">{{form.scene}} · {{form.tone}} · {{activePlatform == 'douyin' ? form.videoDuration : form.length}}</view>
           </view>
           <view class="advanced-arrow {{advancedOpen ? 'is-open' : ''}}">⌄</view>
         </view>
@@ -239,7 +261,7 @@
             </view>
           </view>
 
-          <view class="option-block inline-options">
+          <view wx:if="{{activePlatform != 'douyin'}}" class="option-block inline-options">
             <view class="label">篇幅</view>
             <view class="segment">
               <view
@@ -327,6 +349,19 @@
         </view>
 
         <view wx:if="{{result}}" class="copy-card">
+          <view wx:if="{{previousResult}}" class="revision-comparison">
+            <view class="label">修改前后对比</view>
+            <view class="revision-tabs" aria-role="tablist">
+              <button class="revision-tab {{viewedVersion == 'previous' ? 'is-active' : ''}}"
+                disabled="{{loading}}" data-version="previous" bindtap="switchResultVersion"
+                aria-role="tab" aria-checked="{{viewedVersion == 'previous'}}">修改前</button>
+              <button class="revision-tab {{viewedVersion == 'latest' ? 'is-active' : ''}}"
+                disabled="{{loading}}" data-version="latest" bindtap="switchResultVersion"
+                aria-role="tab" aria-checked="{{viewedVersion == 'latest'}}">修改后</button>
+            </view>
+            <view class="revision-note">本轮意见：{{lastRevisionInstruction}}</view>
+            <view class="revision-note">正在查看{{viewedVersion == 'previous' ? '修改前' : '修改后'}}，复制按钮会复制当前版本。</view>
+          </view>
           <view wx:if="{{activePlatform == 'rednote'}}" class="platform-preview rednote-preview">
             <view class="preview-post-head">
               <view class="preview-author">
@@ -450,6 +485,18 @@
                 <view>{{item}}</view>
               </view>
             </view>
+          </view>
+
+          <view class="result-support-section revision-editor">
+            <view class="support-title">针对这版修改</view>
+            <view class="revision-note">以当前显示的版本为原稿，结合当前创作设置调整。每次保留最近一轮修改前后的内容。</view>
+            <textarea class="control textarea small-textarea" maxlength="400"
+              value="{{revisionInstruction}}" bindinput="handleRevisionInput" disabled="{{loading}}"
+              placeholder="例如：开头太空泛，改成具体场景；保留素材事实；口播更自然。"
+              placeholder-class="control-placeholder" aria-label="具体修改意见"></textarea>
+            <view class="revision-note">{{saveRecord ? '已开启保存：修改意见、原稿和新稿会一起存入创作记录。' : '当前未开启保存；如需保留对比，可返回创作开启“保存到创作记录”。'}}</view>
+            <button class="primary-button" bindtap="reviseCopy" loading="{{loading}}"
+              disabled="{{loading || imageLoading || !revisionInstruction}}">按意见修改</button>
           </view>
 
           <view class="copy-toolbar">

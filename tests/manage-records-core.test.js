@@ -51,4 +51,22 @@ assert.strictEqual(record.output.title, "测试标题");
 assert.strictEqual(record.images.length, 1);
 assert.strictEqual(Object.prototype.hasOwnProperty.call(record, "userId"), false);
 
+const shootingRecord = helpers.normalizeRecordForClient({
+  input: { platform: "douyin", videoDuration: "60秒", contentGoal: "介绍产品" }
+});
+assert.strictEqual(shootingRecord.input.videoDuration, "60秒");
+assert.strictEqual(shootingRecord.input.contentGoal, "介绍产品");
+const legacyRecord = helpers.normalizeRecordForClient({ input: { platform: "douyin" } });
+assert.strictEqual(legacyRecord.input.videoDuration, "30秒");
+assert.strictEqual(legacyRecord.input.contentGoal, "记录生活");
+
+const revisionRecord = helpers.normalizeRecordForClient({
+  input: { platform: "douyin" },
+  output: { body: "修改后" },
+  revision: { instruction: "缩短", source: { body: "修改前", privateField: "private" } }
+});
+assert.strictEqual(revisionRecord.revision.instruction, "缩短");
+assert.strictEqual(revisionRecord.revision.source.body, "修改前");
+assert.strictEqual(revisionRecord.revision.source.privateField, undefined);
+assert.strictEqual(record.revision, null, "旧记录无修改信息时仍可打开");
 console.log("ManageGenerationRecords core tests passed");
